@@ -1,0 +1,248 @@
+app:
+  name: "exo-gravity"
+  version: "0.1.0"
+  environment: "development"
+  
+logging:
+  level: "INFO"
+  format: "json"
+  handlers:
+    - console
+    - file
+  file_path: "logs/exo-gravity.log"
+
+api:
+  host: "0.0.0.0"
+  port: 8000
+  workers: 4
+  reload: true
+  cors:
+    enabled: true
+    allowed_origins:
+      - "http://localhost:3000"
+      - "http://localhost:8000"
+  rate_limiting:
+    enabled: true
+    requests_per_minute: 100
+
+database:
+  # Primary database for metadata
+  type: "postgresql"
+  host: "${DB_HOST:localhost}"
+  port: "${DB_PORT:5432}"
+  database: "${DB_NAME:exo_gravity}"
+  user: "${DB_USER:postgres}"
+  password: "${DB_PASSWORD:postgres}"
+  pool_size: 20
+  max_overflow: 10
+  echo: false
+
+metadata_store:
+  # MongoDB for flexible metadata storage
+  type: "mongodb"
+  host: "${MONGO_HOST:localhost}"
+  port: "${MONGO_PORT:27017}"
+  database: "${MONGO_DB:exo_gravity_metadata}"
+  user: "${MONGO_USER:mongo}"
+  password: "${MONGO_PASSWORD:mongo}"
+  collections:
+    pipelines: "pipelines"
+    datasets: "datasets"
+    lineage: "lineage"
+    quality_metrics: "quality_metrics"
+
+cache:
+  type: "redis"
+  host: "${REDIS_HOST:localhost}"
+  port: "${REDIS_PORT:6379}"
+  db: 0
+  password: "${REDIS_PASSWORD:}"
+  ttl: 3600
+  enabled: true
+
+storage:
+  # Default storage backend
+  default: "s3"
+  
+  s3:
+    bucket: "${AWS_S3_BUCKET:exo-gravity-data}"
+    region: "${AWS_REGION:us-east-1}"
+    access_key_id: "${AWS_ACCESS_KEY_ID}"
+    secret_access_key: "${AWS_SECRET_ACCESS_KEY}"
+    path_prefix: "data/"
+  
+  azure:
+    container: "${AZURE_CONTAINER:exo-gravity-data}"
+    connection_string: "${AZURE_STORAGE_CONNECTION_STRING}"
+    account_name: "${AZURE_STORAGE_ACCOUNT}"
+    account_key: "${AZURE_STORAGE_KEY}"
+  
+  gcs:
+    bucket: "${GCP_BUCKET:exo-gravity-data}"
+    project_id: "${GCP_PROJECT_ID}"
+    credentials_path: "${GCP_CREDENTIALS_PATH}"
+  
+  local:
+    base_path: "/data/exo-gravity"
+
+streaming:
+  kafka:
+    bootstrap_servers: "${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}"
+    consumer_group: "${KAFKA_CONSUMER_GROUP:exo-gravity}"
+    auto_offset_reset: "earliest"
+    enable_auto_commit: true
+    max_poll_records: 500
+  
+  rabbitmq:
+    host: "${RABBITMQ_HOST:localhost}"
+    port: "${RABBITMQ_PORT:5672}"
+    user: "${RABBITMQ_USER:guest}"
+    password: "${RABBITMQ_PASSWORD:guest}"
+    virtual_host: "${RABBITMQ_VHOST:/}"
+    exchange: "exo-gravity"
+    queue_prefix: "exo-gravity"
+
+processing:
+  # Pipeline execution settings
+  max_concurrent_pipelines: 5
+  max_retries: 3
+  retry_delay: 60
+  timeout: 3600
+  batch_size: 1000
+  
+  # Data quality settings
+  data_quality:
+    enabled: true
+    fail_on_error: false
+    validation_rules:
+      - type: "schema_validation"
+        enabled: true
+      - type: "null_check"
+        enabled: true
+      - type: "range_check"
+        enabled: true
+
+scheduler:
+  enabled: true
+  timezone: "UTC"
+  max_workers: 10
+  job_defaults:
+    coalesce: false
+    max_instances: 3
+    misfire_grace_time: 300
+
+monitoring:
+  prometheus:
+    enabled: true
+    port: 9090
+    path: "/metrics"
+  
+  sentry:
+    enabled: false
+    dsn: "${SENTRY_DSN}"
+    environment: "${APP_ENV:development}"
+    traces_sample_rate: 0.1
+  
+  metrics:
+    - pipeline_executions_total
+    - pipeline_execution_duration_seconds
+    - pipeline_failures_total
+    - records_processed_total
+    - data_quality_checks_total
+    - api_requests_total
+
+alerting:
+  enabled: true
+  channels:
+    - type: "email"
+      enabled: false
+      smtp_host: "smtp.gmail.com"
+      smtp_port: 587
+      from_email: "alerts@example.com"
+      to_emails:
+        - "team@example.com"
+    
+    - type: "slack"
+      enabled: false
+      webhook_url: "${SLACK_WEBHOOK_URL}"
+    
+    - type: "pagerduty"
+      enabled: false
+      api_key: "${PAGERDUTY_API_KEY}"
+  
+  rules:
+    - name: "pipeline_failure"
+      condition: "pipeline.status == 'failed'"
+      severity: "high"
+      channels: ["email", "slack"]
+    
+    - name: "data_quality_violation"
+      condition: "data_quality.score < 0.8"
+      severity: "medium"
+      channels: ["slack"]
+
+security:
+  authentication:
+    enabled: true
+    jwt:
+      secret_key: "${JWT_SECRET_KEY}"
+      algorithm: "HS256"
+      expiration_minutes: 60
+  
+  authorization:
+    enabled: true
+    rbac:
+      roles:
+        - name: "admin"
+          permissions: ["*"]
+        - name: "data_scientist"
+          permissions: ["pipeline:read", "pipeline:create", "pipeline:execute", "data:read"]
+        - name: "viewer"
+          permissions: ["pipeline:read", "data:read"]
+  
+  encryption:
+    enabled: true
+    algorithm: "AES-256-GCM"
+    key: "${ENCRYPTION_KEY}"
+
+connectors:
+  # Upstream connector settings
+  upstream:
+    database:
+      connection_timeout: 30
+      query_timeout: 300
+      batch_size: 1000
+    
+    api:
+      timeout: 30
+      max_retries: 3
+      retry_delay: 5
+      rate_limit: 100
+    
+    file:
+      chunk_size: 10485760  # 10MB
+      supported_formats: ["csv", "json", "parquet", "avro"]
+    
+    stream:
+      consumer_timeout: 30
+      max_messages: 1000
+  
+  # Downstream connector settings
+  downstream:
+    database:
+      connection_timeout: 30
+      batch_size: 1000
+      upsert_enabled: true
+    
+    api:
+      timeout: 30
+      max_retries: 3
+      retry_delay: 5
+    
+    file:
+      compression: "gzip"
+      partitioning: "date"
+    
+    stream:
+      producer_timeout: 30
+      batch_size: 100
